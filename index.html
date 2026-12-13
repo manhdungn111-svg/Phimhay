@@ -115,12 +115,40 @@ nav button.on{color:var(--or)}
 .lk{display:block;width:100%;color:var(--or);padding:10px;font-size:13px}
 .eg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:8px 0 14px}
 .eg button{font-size:26px;padding:6px;border-radius:10px;background:var(--s2)}
+
+/* ===== Trang chủ kiểu app ===== */
+header.lg{position:fixed;left:0;right:0;background:linear-gradient(rgba(0,0,0,.8),transparent);transition:background .2s}
+header.lg.sc{background:rgba(0,0,0,.92);backdrop-filter:blur(10px)}
+.hero{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.hero::-webkit-scrollbar{display:none}
+.hs{flex:none;width:100%;scroll-snap-align:start}
+.hi{position:relative;height:min(112vw,640px);background:var(--s2);overflow:hidden;cursor:pointer}
+.hi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.hi:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.35),transparent 28%,transparent 52%,#000)}
+.hi h1{position:absolute;left:14px;right:14px;bottom:10px;z-index:2;font-size:30px;line-height:1.08;font-weight:900;text-shadow:0 2px 16px #000}
+.hb{padding:10px 14px 0}
+.hm{display:flex;align-items:center;gap:10px;color:#ddd;font-size:13px}
+.hm .bg{background:#2e2e2e;border-radius:3px;padding:2px 9px;font-weight:800;font-style:italic;color:#fff;flex:none}
+.hm .mg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd{margin-top:10px;font-size:15px;line-height:1.45;min-height:65px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hs .act{margin:14px 0 0}
+.hs .bt{text-transform:none;font-size:16px;letter-spacing:0}
+.hs .bm{width:62px}
+.dots{display:flex;gap:2vw;padding:0 14px;margin-top:22px}
+.dots i{width:10.5vw;max-width:56px;height:7px;border-radius:9px;background:#4a4a4a;position:relative;overflow:hidden;flex:none}
+.dots i.on:after{content:"";position:absolute;inset:0;background:var(--or);transform-origin:left;animation:fl 6s linear forwards}
+@keyframes fl{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.sec{font-size:20px;margin:28px 14px 12px}
+.row{gap:3.2vw}
+.row .p{width:39vw;max-width:200px}
+.row .l{width:81vw;max-width:360px}
+@media(min-width:700px){.row{gap:14px}}
 </style>
 </head>
 <body>
 <header id="hd" class="lg"><b id="ht">PHIM</b><div class="rt"><button id="hs" aria-label="Tìm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button id="hav" aria-label="Tài khoản"></button></div></header>
 
-<div class="pg on" id="p-home"><div id="hrows"></div></div>
+<div class="pg on" id="p-home"><div class="hero" id="hero"></div><div class="dots" id="dots"></div><div id="hrows"></div></div>
 
 <div class="pg" id="p-browse">
   <div class="tabs" id="stabs"></div>
@@ -218,18 +246,43 @@ function go(v){view=v;document.querySelectorAll('.pg').forEach(x=>x.classList.to
 $('hs').onclick=()=>{if(view!=='browse')go('browse');$('sr').classList.toggle('on');if($('sr').classList.contains('on'))$('q').focus()};
 
 // ===== Trang chủ =====
+const HERO_N=6;let hi=-1,at;
+const genres=m=>{const c=m.category;if(!c)return[];if(Array.isArray(c))return c.map(x=>x.name||x).filter(Boolean);
+  return Object.values(c).flatMap(g=>(g.list||[]).map(x=>x.name)).filter(Boolean)};
+const heroSlide=o=>{const h=ls.get('h',[]).find(x=>x.id===o.id),w=ls.get('w',[]).some(x=>x.id===o.id);
+  return `<div class="hs" data-i="${esc(o.id)}"><div class="hi" data-id="${esc(o.id)}"><img src="${esc(o.th)}" alt=""><h1>${esc(o.name)}</h1></div>
+  <div class="hb"><div class="hm">${o.q?`<span class="bg">${esc(o.q)}</span>`:''}<span class="mg">${esc([o.lg,o.year].filter(Boolean).join(' • '))}</span></div>
+  <p class="hd">${esc(o.sub||'')}</p>
+  <div class="act"><button class="bt" data-id="${esc(o.id)}" data-play="1">▶ ${h&&h.ep?'Tiếp tục T.'+esc(h.ep):'Xem ngay'}</button>
+  <button class="bm${w?' on':''}" data-bm="${esc(o.id)}" aria-label="Xem sau"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`};
+function startAuto(){clearInterval(at);at=setInterval(()=>{const h=$('hero'),n=h.children.length;
+  if(view!=='home'||$('det').classList.contains('open')||n<2)return;const i=(hi+1)%n;
+  h.scrollTo({left:i*h.clientWidth,behavior:i?'smooth':'auto'})},6000)}
+async function heroAt(i){
+  if(i===hi)return;hi=i;[...$('dots').children].forEach((d,n)=>d.classList.toggle('on',n===i));startAuto();
+  const el=$('hero').children[i];if(!el||el.dataset.f)return;el.dataset.f=1;const o=REG[el.dataset.i];if(!o)return;
+  try{const S=SRC[o.k],j=await get(S.base+S.detail(o.slug)),m=j.movie||j.data?.item||{};
+    el.querySelector('.hd').textContent=(m.content||m.description||'').replace(/<[^>]+>/g,'').trim()||o.sub||'';
+    el.querySelector('.mg').textContent=[m.lang||m.language||o.lg,genres(m).slice(0,4).join(', '),m.year||o.year].filter(Boolean).join(' • ')}catch(e){}}
+$('hero').onscroll=()=>{const h=$('hero');heroAt(Math.round(h.scrollLeft/h.clientWidth))};
+addEventListener('scroll',()=>$('hd').classList.toggle('sc',scrollY>40),{passive:true});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-bm]');if(!b)return;const o=REG[b.dataset.bm];if(!o)return;
+  let w=ls.get('w',[]);w=w.some(x=>x.id===o.id)?w.filter(x=>x.id!==o.id):[o,...w];ls.set('w',w);b.classList.toggle('on')});
 async function home(){
-  const my=++tk,S=SRC[src];H=1;
-  $('hrows').innerHTML=`<div class="sec">Mới cập nhật</div><div class="row">${'<div class="p"><div class="im sk"></div></div>'.repeat(4)}</div>`;
-  const res=await Promise.allSettled([1,2].map(p=>fetchList(src,p)));
+  const my=++tk,S=SRC[src];H=1;clearInterval(at);hi=-1;
+  $('hero').innerHTML='<div class="hs"><div class="hi sk"></div></div>';$('dots').innerHTML='';
+  $('hrows').innerHTML=row('Thịnh hành','<div class="p"><div class="im sk"></div></div>'.repeat(4));
+  const res=await Promise.allSettled([1,2,3].map(p=>fetchList(src,p)));
   if(my!==tk)return;
-  const a=res[0].value||[],b=res[1].value||[];
-  if(!a.length){H=null;$('hrows').innerHTML=`<div class="msg">Không tải được ${esc(S.name)}.<br>Đổi nguồn trong tab Tài khoản nhé.</div>`;return}
-  const hist=ls.get('h',[]).slice(0,10);
-  $('hrows').innerHTML=row('Mới cập nhật ở '+S.name,a.map(P).join(''))
-    +row('Tiếp tục xem',hist.map(o=>(REG[o.id]=o,L(o,o.ep?'Tập '+o.ep:'',35))).join(''))
-    +row('Đề xuất cho bạn',b.slice(0,10).map(o=>L(o,o.sub)).join(''))
-    +row('Khám phá thêm',b.slice(10).map(P).join(''));
+  const seen=new Set(),pool=res.flatMap(r=>r.value||[]).filter(o=>!seen.has(o.id)&&seen.add(o.id));
+  if(!pool.length){H=null;$('hero').innerHTML='';$('hrows').innerHTML=`<div class="msg" style="padding-top:calc(90px + var(--st))">Không tải được ${esc(S.name)}.<br>Đổi nguồn trong tab Tài khoản nhé.</div>`;return}
+  const hero=pool.slice(0,HERO_N),rest=pool.slice(HERO_N),hist=ls.get('h',[]).slice(0,12);
+  const sl=(a,b)=>rest.slice(a,b).map(P).join('');
+  $('hero').innerHTML=hero.map(heroSlide).join('');$('dots').innerHTML=hero.map(()=>'<i></i>').join('');
+  $('hrows').innerHTML=row('Thịnh hành',sl(0,12))+row('Mới cập nhật',sl(12,24))
+    +row('Tiếp tục xem',hist.map(o=>(REG[o.id]=o,L(o,o.ep?'Tập '+o.ep:'',0))).join(''))
+    +row('Gợi ý cho bạn',sl(24,36))+row('Bắt đầu phim mới',sl(36,48))+row('Lựa chọn hàng đầu',sl(48,60));
+  heroAt(0)
 }
 
 // ===== Duyệt =====
@@ -268,8 +321,8 @@ $('clh').onclick=()=>{ls.set('h',[]);H=null;$('clh').textContent='Đã xóa lị
 $('clw').onclick=()=>{ls.set('w',[]);$('clw').textContent='Đã xóa danh sách ✓'};
 
 // ===== Chi tiết =====
-document.addEventListener('click',e=>{const c=e.target.closest('[data-id]');if(c&&REG[c.dataset.id])openMovie(REG[c.dataset.id])});
-async function openMovie(o){
+document.addEventListener('click',e=>{const c=e.target.closest('[data-id]');if(c&&REG[c.dataset.id])openMovie(REG[c.dataset.id],!!c.dataset.play)});
+async function openMovie(o,auto){
   const S=SRC[o.k];const d=$('det');d.classList.add('open');d.classList.remove('playing');d.scrollTop=0;document.body.style.overflow='hidden';history.pushState({d:1},'');stop();
   $('bimg').src=o.po||o.th;$('dt').textContent=o.name;$('dm').innerHTML='';$('dd').textContent='';$('eps').innerHTML='';$('sim').innerHTML='';$('go').textContent='▶ Bắt đầu';
   cur={o,servers:[]};bmUpd();
@@ -281,7 +334,7 @@ async function openMovie(o){
     $('dd').textContent=(m.content||m.description||'').replace(/<[^>]+>/g,'')||'Chưa có mô tả.';
     $('eps').innerHTML=cur.servers.map((s,i)=>`<div class="sv">${esc(s.server)}</div><div class="eps">`+s.eps.map((x,n)=>`<button data-i="${i}" data-n="${n}">${esc(x.name)}</button>`).join('')+'</div>').join('')||'<p class="msg">Chưa có tập phim.</p>';
     const h=ls.get('h',[]).find(x=>x.id===o.id);$('go').textContent=h?.ep?`▶ Tiếp tục T.${h.ep}`:'▶ Bắt đầu';
-    simil(o);
+    simil(o);if(auto){const b=target();if(b)play(b)}
   }catch(e){$('dd').textContent='Không tải được phim ('+e.message+')'}
 }
 async function simil(o){try{const S=SRC[o.k];const it=itemsOf(await get(S.base+S.list(2+Math.floor(Math.random()*3)))).map(i=>norm(i,o.k)).filter(i=>i.id!==o.id);
